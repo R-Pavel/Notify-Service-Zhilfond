@@ -9,6 +9,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Src\Application\Notification\Services\NotificationService;
 use Src\Domain\Notification\Models\Notification;
 
 class SendNotificationJob implements ShouldQueue
@@ -23,7 +24,7 @@ class SendNotificationJob implements ShouldQueue
         public readonly int $notificationId,
     ) {}
 
-    public function handle(): void
+    public function handle(NotificationService $service): void
     {
         $notification = Notification::find($this->notificationId);
 
@@ -32,9 +33,7 @@ class SendNotificationJob implements ShouldQueue
         }
 
         try {
-            $externalId = $this->sendViaChannel($notification);
-
-            $notification->markAsSent($externalId);
+            $service->send($notification);
         } catch (\Throwable $e) {
             $notification->markAsFailed($e->getMessage());
         }
@@ -47,25 +46,5 @@ class SendNotificationJob implements ShouldQueue
         if ($notification) {
             $notification->markAsFailed($exception->getMessage());
         }
-    }
-
-    private function sendViaChannel(Notification $notification): ?string
-    {
-        return match ($notification->channel) {
-            \Src\Domain\Notification\Enums\NotificationChannel::Email => $this->sendEmail($notification),
-            \Src\Domain\Notification\Enums\NotificationChannel::Telegram => $this->sendTelegram($notification),
-        };
-    }
-
-    private function sendEmail(Notification $notification): ?string
-    {
-        // TODO: implement email sending via mailer
-        return null;
-    }
-
-    private function sendTelegram(Notification $notification): ?string
-    {
-        // TODO: implement Telegram API call
-        return null;
     }
 }

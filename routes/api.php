@@ -4,9 +4,7 @@ use Illuminate\Support\Facades\Route;
 use Src\Presentation\Http\Controllers\NotificationController;
 
 Route::prefix('v1')->group(function () {
-    Route::prefix('notifications')->group(function () {
-        Route::post('/', [NotificationController::class, 'store']);
-        Route::get('/', [NotificationController::class, 'index']);
-        Route::get('/{id}', [NotificationController::class, 'show']);
-    });
+    Route::post('/notifications', [NotificationController::class, 'store']);
+    Route::get('/notifications/{id}', [NotificationController::class, 'show']);
+    Route::get('/users/{user_id}/notifications', [NotificationController::class, 'userHistory']);
 });
