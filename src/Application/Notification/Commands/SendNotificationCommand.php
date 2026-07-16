@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Src\Application\Notification\Commands;
 
-use Src\Application\Notification\DTOs\NotificationResultDTO;
 use Src\Application\Notification\DTOs\SendNotificationDTO;
 use Src\Application\Notification\Services\NotificationDispatcherInterface;
 
@@ -14,7 +13,7 @@ class SendNotificationCommand
         private readonly NotificationDispatcherInterface $dispatcher,
     ) {}
 
-    public function execute(SendNotificationDTO $dto): NotificationResultDTO
+    public function execute(SendNotificationDTO $dto): int
     {
         return $this->dispatcher->dispatch($dto);
     }

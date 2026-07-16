@@ -7,25 +7,30 @@ namespace Src\Domain\Notification\Enums;
 enum NotificationStatus: string
 {
     case Pending = 'pending';
-    case Processing = 'processing';
     case Sent = 'sent';
-    case Delivered = 'delivered';
     case Failed = 'failed';
-    case Retrying = 'retrying';
-    case DeadLettered = 'dead_lettered';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Pending => 'Pending',
+            self::Sent => 'Sent',
+            self::Failed => 'Failed',
+        };
+    }
 
     public function isActive(): bool
     {
-        return in_array($this, [self::Pending, self::Processing, self::Retrying]);
+        return $this === self::Pending;
     }
 
     public function isTerminal(): bool
     {
-        return in_array($this, [self::Sent, self::Delivered, self::Failed, self::DeadLettered]);
+        return in_array($this, [self::Sent, self::Failed]);
     }
 
     public function canRetry(): bool
     {
-        return in_array($this, [self::Failed, self::Retrying]);
+        return $this === self::Failed;
     }
 }

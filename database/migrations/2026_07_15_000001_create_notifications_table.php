@@ -10,26 +10,17 @@ return new class extends Migration
     {
         Schema::create('notifications', function (Blueprint $table) {
             $table->id();
-            $table->string('type')->index();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->string('channel')->index();
-            $table->string('recipient')->index();
-            $table->string('recipient_identifier');
-            $table->json('payload');
-            $table->string('status')->index();
-            $table->integer('priority')->default(1)->index();
-            $table->timestamp('scheduled_at')->nullable()->index();
-            $table->timestamp('sent_at')->nullable();
+            $table->string('status')->default('pending')->index();
+            $table->string('text', 500);
+            $table->string('external_id')->nullable()->index();
+            $table->text('error_message')->nullable();
             $table->timestamp('delivered_at')->nullable();
-            $table->timestamp('failed_at')->nullable();
-            $table->integer('attempts')->default(0);
-            $table->integer('max_attempts')->default(5);
-            $table->text('last_error')->nullable();
-            $table->json('metadata')->nullable();
             $table->timestamps();
 
-            $table->index(['status', 'priority']);
+            $table->index(['user_id', 'status']);
             $table->index(['status', 'created_at']);
-            $table->index(['channel', 'status']);
         });
     }
 

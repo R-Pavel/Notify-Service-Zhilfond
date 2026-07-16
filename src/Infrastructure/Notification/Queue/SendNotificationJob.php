@@ -9,92 +9,63 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Src\Domain\Notification\Enums\NotificationStatus;
-use Src\Domain\Notification\Events\NotificationDeadLettered;
-use Src\Domain\Notification\Events\NotificationFailed;
-use Src\Domain\Notification\Events\NotificationSent;
-use Src\Domain\Notification\Exceptions\NotificationException;
 use Src\Domain\Notification\Models\Notification;
-use Src\Domain\Notification\Repositories\NotificationRepositoryInterface;
-use Src\Infrastructure\Notification\Channels\ChannelFactory;
-use Src\Infrastructure\Notification\Retry\NotificationRetryService;
 
 class SendNotificationJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public int $tries;
+    public int $tries = 3;
 
     public int $timeout = 60;
-
-    public int $backoff = 30;
 
     public function __construct(
         public readonly int $notificationId,
     ) {}
 
-    public function handle(
-        NotificationRepositoryInterface $repository,
-        ChannelFactory $channelFactory,
-        NotificationRetryService $retryService,
-    ): void {
-        $notification = $repository->findById($this->notificationId);
+    public function handle(): void
+    {
+        $notification = Notification::find($this->notificationId);
 
-        if (!$notification) {
+        if (!$notification || !$notification->status->isActive()) {
             return;
         }
-
-        if ($notification->status->isTerminal() && $notification->status !== NotificationStatus::Retrying) {
-            return;
-        }
-
-        $repository->markAsProcessing($notification);
 
         try {
-            $channel = $channelFactory->resolve($notification->channel);
-            $channel->send($notification);
+            $externalId = $this->sendViaChannel($notification);
 
-            $repository->markAsSent($notification);
-            event(new NotificationSent($notification));
+            $notification->markAsSent($externalId);
         } catch (\Throwable $e) {
-            $repository->markAsFailed($notification, $e->getMessage());
-
-            event(new NotificationFailed($notification, $e->getMessage()));
-
-            if ($notification->hasExceededMaxAttempts()) {
-                $repository->markAsDeadLettered($notification);
-                event(new NotificationDeadLettered($notification, $e->getMessage()));
-                return;
-            }
-
-            $retryService->scheduleRetry(
-                $notification->id,
-                $notification->attempts,
-                $this->calculateRetryTime($notification),
-            );
-
-            $notification->markAsRetrying();
+            $notification->markAsFailed($e->getMessage());
         }
     }
 
     public function failed(\Throwable $exception): void
     {
-        $repository = app(NotificationRepositoryInterface::class);
-        $notification = $repository->findById($this->notificationId);
+        $notification = Notification::find($this->notificationId);
 
         if ($notification) {
-            $repository->markAsFailed($notification, $exception->getMessage());
-            event(new NotificationFailed($notification, $exception->getMessage()));
+            $notification->markAsFailed($exception->getMessage());
         }
     }
 
-    private function calculateRetryTime(Notification $notification): \DateTimeImmutable
+    private function sendViaChannel(Notification $notification): ?string
     {
-        $delaySeconds = (int) (30 * pow(2, $notification->attempts));
+        return match ($notification->channel) {
+            \Src\Domain\Notification\Enums\NotificationChannel::Email => $this->sendEmail($notification),
+            \Src\Domain\Notification\Enums\NotificationChannel::Telegram => $this->sendTelegram($notification),
+        };
+    }
 
-        $maxDelay = 3600;
-        $delaySeconds = min($delaySeconds, $maxDelay);
+    private function sendEmail(Notification $notification): ?string
+    {
+        // TODO: implement email sending via mailer
+        return null;
+    }
 
-        return new \DateTimeImmutable("+{$delaySeconds} seconds");
+    private function sendTelegram(Notification $notification): ?string
+    {
+        // TODO: implement Telegram API call
+        return null;
     }
 }

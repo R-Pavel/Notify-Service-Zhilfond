@@ -7,15 +7,11 @@ namespace Src\Presentation\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Src\Application\Notification\Commands\RetryAllFailedCommand;
-use Src\Application\Notification\Commands\RetryNotificationCommand;
-use Src\Application\Notification\Commands\SendBulkNotificationCommand;
 use Src\Application\Notification\Commands\SendNotificationCommand;
 use Src\Application\Notification\DTOs\SendNotificationDTO;
-use Src\Application\Notification\Queries\GetNotificationQuery;
-use Src\Application\Notification\Queries\ListNotificationsQuery;
 use Src\Domain\Notification\Enums\NotificationChannel;
 use Src\Domain\Notification\Enums\NotificationStatus;
+use Src\Domain\Notification\Models\Notification;
 
 class NotificationController extends Controller
 {
@@ -24,96 +20,58 @@ class NotificationController extends Controller
         SendNotificationCommand $command,
     ): JsonResponse {
         $dto = SendNotificationDTO::fromArray($request->validated());
-        $result = $command->execute($dto);
+        $id = $command->execute($dto);
 
-        return response()->json($result->toArray(), 201);
+        return response()->json(['id' => $id], 201);
     }
 
-    public function storeBulk(
-        Request $request,
-        SendBulkNotificationCommand $command,
-    ): JsonResponse {
-        $dtos = array_map(
-            fn (array $data) => SendNotificationDTO::fromArray($data),
-            $request->validated('notifications'),
-        );
-
-        $results = $command->execute($dtos);
-
-        return response()->json([
-            'results' => array_map(fn ($r) => $r->toArray(), $results),
-        ], 201);
-    }
-
-    public function show(
-        int $id,
-        GetNotificationQuery $query,
-    ): JsonResponse {
-        $notification = $query->execute($id);
+    public function show(int $id): JsonResponse
+    {
+        $notification = Notification::findOrFail($id);
 
         return response()->json([
             'id' => $notification->id,
-            'type' => $notification->type,
+            'user_id' => $notification->user_id,
             'channel' => $notification->channel->value,
-            'recipient' => $notification->recipient,
             'status' => $notification->status->value,
-            'priority' => $notification->priority->value,
-            'payload' => $notification->payload,
-            'attempts' => $notification->attempts,
-            'max_attempts' => $notification->max_attempts,
-            'last_error' => $notification->last_error,
-            'created_at' => $notification->created_at->toIso8601String(),
-            'sent_at' => $notification->sent_at?->toIso8601String(),
+            'text' => $notification->text,
+            'external_id' => $notification->external_id,
+            'error_message' => $notification->error_message,
             'delivered_at' => $notification->delivered_at?->toIso8601String(),
+            'created_at' => $notification->created_at->toIso8601String(),
+            'updated_at' => $notification->updated_at->toIso8601String(),
         ]);
     }
 
-    public function index(
-        Request $request,
-        ListNotificationsQuery $query,
-    ): JsonResponse {
-        $status = $request->has('status')
-            ? NotificationStatus::from($request->input('status'))
-            : null;
+    public function index(Request $request): JsonResponse
+    {
+        $query = Notification::query();
 
-        $channel = $request->has('channel')
-            ? NotificationChannel::from($request->input('channel'))
-            : null;
+        if ($request->has('status')) {
+            $query->where('status', NotificationStatus::from($request->input('status')));
+        }
 
-        $notifications = $query->execute(
-            status: $status,
-            channel: $channel,
-            limit: $request->integer('limit', 50),
-        );
+        if ($request->has('channel')) {
+            $query->where('channel', NotificationChannel::from($request->input('channel')));
+        }
+
+        if ($request->has('user_id')) {
+            $query->where('user_id', $request->input('user_id'));
+        }
+
+        $notifications = $query->orderByDesc('created_at')
+            ->limit($request->integer('limit', 50))
+            ->get();
 
         return response()->json([
-            'data' => array_map(fn ($n) => [
+            'data' => $notifications->map(fn ($n) => [
                 'id' => $n->id,
-                'type' => $n->type,
+                'user_id' => $n->user_id,
                 'channel' => $n->channel->value,
                 'status' => $n->status->value,
-                'priority' => $n->priority->value,
+                'text' => $n->text,
                 'created_at' => $n->created_at->toIso8601String(),
-            ], $notifications),
-        ]);
-    }
-
-    public function retry(
-        int $id,
-        RetryNotificationCommand $command,
-    ): JsonResponse {
-        $result = $command->execute($id);
-
-        return response()->json($result->toArray());
-    }
-
-    public function retryAll(
-        RetryAllFailedCommand $command,
-    ): JsonResponse {
-        $count = $command->execute();
-
-        return response()->json([
-            'retried_count' => $count,
+            ]),
         ]);
     }
 }
