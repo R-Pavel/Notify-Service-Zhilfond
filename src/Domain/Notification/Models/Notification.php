@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Src\Domain\Notification\Models;
 
+use Database\Factories\NotificationFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,6 +14,11 @@ use Src\Domain\Notification\Enums\NotificationStatus;
 class Notification extends Model
 {
     use HasFactory;
+
+    protected static function newFactory(): NotificationFactory
+    {
+        return NotificationFactory::new();
+    }
 
     protected $fillable = [
         'user_id',
