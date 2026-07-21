@@ -32,7 +32,7 @@ class GenerateNotificationReportJob implements ShouldQueue
     {
         $report = Report::find($this->reportId);
 
-        if (!$report || !$report->status->isActive()) {
+        if (! $report || ! $report->status->isActive()) {
             return;
         }
 
@@ -78,27 +78,27 @@ class GenerateNotificationReportJob implements ShouldQueue
 
     private function applyFilters($query, ?array $filters): void
     {
-        if (!$filters) {
+        if (! $filters) {
             return;
         }
 
-        if (!empty($filters['status'])) {
+        if (! empty($filters['status'])) {
             $query->where('status', NotificationStatus::from($filters['status']));
         }
 
-        if (!empty($filters['channel'])) {
+        if (! empty($filters['channel'])) {
             $query->where('channel', NotificationChannel::from($filters['channel']));
         }
 
-        if (!empty($filters['user_id'])) {
+        if (! empty($filters['user_id'])) {
             $query->where('user_id', $filters['user_id']);
         }
 
-        if (!empty($filters['date_from'])) {
+        if (! empty($filters['date_from'])) {
             $query->where('created_at', '>=', $filters['date_from']);
         }
 
-        if (!empty($filters['date_to'])) {
+        if (! empty($filters['date_to'])) {
             $query->where('created_at', '<=', $filters['date_to']);
         }
     }

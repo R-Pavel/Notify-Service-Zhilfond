@@ -1,4 +1,4 @@
-FROM php:8.3-cli
+FROM php:8.4-fpm
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y \
@@ -20,13 +20,15 @@ COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 # Set working directory
 WORKDIR /var/www
 
+# Install dependencies first (better layer caching)
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --optimize-autoloader --no-interaction --no-scripts
+
 # Copy application files
-COPY . /var/www
+COPY . .
 
-# Install PHP dependencies
-RUN composer install --no-dev --optimize-autoloader --no-interaction
-
-# Set permissions
-RUN chown -R www-data:www-data /var/www/storage /var/www/bootstrap/cache
+# Run post-install scripts and set permissions
+RUN composer dump-autoload --optimize \
+    && chown -R www-data:www-data /var/www/storage /var/www/bootstrap/cache
 
 CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]

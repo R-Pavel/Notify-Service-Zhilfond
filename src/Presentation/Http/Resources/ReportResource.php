@@ -6,7 +6,20 @@ namespace Src\Presentation\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Carbon;
+use Src\Domain\Report\Enums\ReportStatus;
 
+/**
+ * @property int $id
+ * @property ReportStatus $status
+ * @property string $type
+ * @property array<string, mixed>|null $filters
+ * @property string|null $file_name
+ * @property string|null $error_message
+ * @property Carbon|null $generated_at
+ * @property Carbon $created_at
+ * @property Carbon $updated_at
+ */
 class ReportResource extends JsonResource
 {
     public function toArray(Request $request): array

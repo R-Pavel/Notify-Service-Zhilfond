@@ -4,7 +4,6 @@ parameters:
         - app
         - src
     tmpDir: vendor/phpstan/phpstan/cache
-    memoryLimit: 512M
     ignoreErrors: []
     excludePaths:
         - vendor/*

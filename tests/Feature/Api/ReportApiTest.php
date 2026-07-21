@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api;
 
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
-use Src\Domain\Notification\Models\Notification;
 use Src\Domain\Report\Models\Report;
 use Tests\TestCase;
 

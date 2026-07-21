@@ -17,14 +17,9 @@ class EmailChannel implements ChannelInterface
     {
         $this->mailer->raw($notification->text, function ($message) use ($notification) {
             $message->to($notification->user->email)
-                ->subject('Notification');
+                ->subject('Notification: ' . mb_substr($notification->text, 0, 50));
         });
 
         return null;
-    }
-
-    public function supports(string $channel): bool
-    {
-        return $channel === 'email';
     }
 }

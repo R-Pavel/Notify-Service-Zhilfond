@@ -32,18 +32,20 @@ class SendNotificationJob implements ShouldQueue
     {
         $notification = Notification::find($this->notificationId);
 
-        if (!$notification) {
+        if (! $notification) {
             Log::channel('notifications')->warning('Notification not found', [
                 'id' => $this->notificationId,
             ]);
+
             return;
         }
 
-        if (!$notification->status->isActive()) {
+        if (! $notification->status->isActive()) {
             Log::channel('notifications')->info('Notification already processed', [
                 'id' => $notification->id,
                 'status' => $notification->status->value,
             ]);
+
             return;
         }
 
@@ -60,7 +62,7 @@ class SendNotificationJob implements ShouldQueue
     {
         $notification = Notification::find($this->notificationId);
 
-        if (!$notification) {
+        if (! $notification) {
             return;
         }
 

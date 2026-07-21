@@ -1,0 +1,11 @@
+node_modules
+vendor
+.git
+storage/logs
+storage/framework
+bootstrap/cache
+*.md
+.env
+.env.*
+!.env.example
+docker-compose.yml

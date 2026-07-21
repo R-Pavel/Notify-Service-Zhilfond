@@ -46,7 +46,7 @@ Queue names are separated by priority level so critical notifications are never 
 
 ## Tech Stack
 
-- PHP 8.3
+- PHP 8.4
 - Laravel 13
 - MySQL 8.0 (or PostgreSQL)
 - Redis
@@ -78,7 +78,7 @@ docker-compose up -d
 ```
 
 This starts:
-- `app` — PHP 8.3 CLI application
+- `app` — PHP 8.4 CLI application
 - `nginx` — reverse proxy on port 8080
 - `mysql` — MySQL 8.0 database
 - `redis` — Redis for queue and cache
@@ -349,9 +349,3 @@ docker-compose exec app tail -f storage/logs/laravel.log
     ├── Infrastructure/          External implementations
     └── Presentation/            HTTP layer
 ```
-
----
-
-## License
-
-MIT

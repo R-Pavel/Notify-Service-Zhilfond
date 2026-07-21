@@ -4,13 +4,36 @@ declare(strict_types=1);
 
 namespace Src\Domain\Notification\Models;
 
+use App\Models\User;
 use Database\Factories\NotificationFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 use Src\Domain\Notification\Enums\NotificationChannel;
 use Src\Domain\Notification\Enums\NotificationStatus;
 
+/**
+ * @property int $id
+ * @property int $user_id
+ * @property NotificationChannel $channel
+ * @property NotificationStatus $status
+ * @property string $text
+ * @property string|null $external_id
+ * @property string|null $error_message
+ * @property Carbon|null $delivered_at
+ * @property Carbon $created_at
+ * @property Carbon $updated_at
+ * @property-read User|null $user
+ *
+ * @method static Builder pending()
+ * @method static Builder forChannel(NotificationChannel $channel)
+ * @method static Builder forUser(int $userId)
+ * @method static Builder query()
+ * @method static \Src\Domain\Notification\Models\Notification|null find(int $id)
+ * @method static \Src\Domain\Notification\Models\Notification create(array $attributes)
+ */
 class Notification extends Model
 {
     use HasFactory;
@@ -41,7 +64,7 @@ class Notification extends Model
 
     public function user(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\User::class);
+        return $this->belongsTo(User::class);
     }
 
     public function markAsSent(?string $externalId = null): void

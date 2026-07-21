@@ -14,12 +14,12 @@ class SendNotificationDTO
         public readonly string $text,
     ) {}
 
-    public static function fromArray(array $data): static
+    public static function fromArray(array $data): self
     {
         return new self(
             userId: (int) $data['user_id'],
-            channel: NotificationChannel::from($data['channel'] ?? 'email'),
-            text: $data['text'] ?? '',
+            channel: NotificationChannel::from($data['channel']),
+            text: $data['text'],
         );
     }
 

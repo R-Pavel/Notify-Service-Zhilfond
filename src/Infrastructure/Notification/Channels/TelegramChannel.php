@@ -8,25 +8,16 @@ use Src\Domain\Notification\Models\Notification;
 
 class TelegramChannel implements ChannelInterface
 {
-    public function __construct(
-        private readonly string $botToken,
-    ) {}
-
     public function send(Notification $notification): ?string
     {
         $chatId = $notification->external_id;
 
         // TODO: implement Telegram Bot API call
-        // POST https://api.telegram.org/bot{token}/sendMessage
-        // body: { chat_id, text }
+        // $url = "https://api.telegram.org/bot{config('services.telegram.bot_token')}/sendMessage";
+        // body: { chat_id: $chatId, text: $notification->text }
 
         $messageId = (string) fake()->randomNumber(8);
 
         return $messageId;
-    }
-
-    public function supports(string $channel): bool
-    {
-        return $channel === 'telegram';
     }
 }

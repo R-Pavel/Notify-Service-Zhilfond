@@ -11,7 +11,7 @@ use Src\Infrastructure\Notification\Queue\SendNotificationJob;
 
 class NotificationDispatcherService implements NotificationDispatcherInterface
 {
-    public function dispatch(SendNotificationDTO $dto): int
+    public function dispatch(SendNotificationDTO $dto): Notification
     {
         $notification = Notification::create([
             'user_id' => $dto->userId,
@@ -22,6 +22,6 @@ class NotificationDispatcherService implements NotificationDispatcherInterface
 
         dispatch(new SendNotificationJob($notification->id));
 
-        return $notification->id;
+        return $notification;
     }
 }

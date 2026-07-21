@@ -9,8 +9,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Src\Application\Notification\Services\NotificationService;
 use Src\Domain\Notification\Enums\NotificationStatus;
 use Src\Domain\Notification\Models\Notification;
-use Src\Infrastructure\Notification\Channels\ChannelInterface;
 use Src\Infrastructure\Notification\Channels\ChannelFactory;
+use Src\Infrastructure\Notification\Channels\ChannelInterface;
 use Src\Infrastructure\Notification\Queue\SendNotificationJob;
 use Tests\TestCase;
 
@@ -26,7 +26,7 @@ class SendNotificationJobTest extends TestCase
         $channel = $this->createMock(ChannelInterface::class);
         $channel->method('send')->willReturn('ext_123');
 
-        $factory = new ChannelFactory();
+        $factory = new ChannelFactory;
         $factory->register($notification->channel->value, $channel);
 
         $this->app->instance(ChannelFactory::class, $factory);
@@ -46,7 +46,7 @@ class SendNotificationJobTest extends TestCase
         $channel = $this->createMock(ChannelInterface::class);
         $channel->method('send')->willThrowException(new \RuntimeException('Send failed'));
 
-        $factory = new ChannelFactory();
+        $factory = new ChannelFactory;
         $factory->register($notification->channel->value, $channel);
 
         $this->app->instance(ChannelFactory::class, $factory);

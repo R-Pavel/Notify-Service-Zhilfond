@@ -21,7 +21,7 @@ class ChannelFactory
     {
         $implementation = $this->channels[$channel->value] ?? null;
 
-        if (!$implementation) {
+        if (! $implementation) {
             throw NotificationException::channelNotFound($channel->value);
         }
 

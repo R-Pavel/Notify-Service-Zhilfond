@@ -17,12 +17,10 @@ class NotificationServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(ChannelFactory::class, function ($app) {
-            $factory = new ChannelFactory();
+            $factory = new ChannelFactory;
 
             $factory->register('email', new EmailChannel($app['mailer']));
-            $factory->register('telegram', new TelegramChannel(
-                botToken: config('services.telegram.bot_token', ''),
-            ));
+            $factory->register('telegram', new TelegramChannel);
 
             return $factory;
         });

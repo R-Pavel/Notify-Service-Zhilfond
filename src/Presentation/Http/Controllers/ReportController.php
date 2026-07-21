@@ -7,18 +7,19 @@ namespace Src\Presentation\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Storage;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Src\Domain\Report\Enums\ReportStatus;
 use Src\Domain\Report\Models\Report;
 use Src\Infrastructure\Report\Queue\GenerateNotificationReportJob;
 use Src\Presentation\Http\Requests\GenerateReportRequest;
 use Src\Presentation\Http\Resources\ReportResource;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ReportController extends Controller
 {
     public function store(GenerateReportRequest $request): JsonResponse
     {
         $report = Report::create([
-            'status' => 'pending',
+            'status' => ReportStatus::Pending,
             'type' => $request->validated('type'),
             'filters' => $request->validated('filters'),
         ]);
@@ -30,24 +31,20 @@ class ReportController extends Controller
             ->setStatusCode(201);
     }
 
-    public function show(int $id): ReportResource
+    public function show(Report $report): ReportResource
     {
-        $report = Report::findOrFail($id);
-
         return new ReportResource($report);
     }
 
-    public function download(int $id): BinaryFileResponse
+    public function download(Report $report): BinaryFileResponse
     {
-        $report = Report::findOrFail($id);
-
-        if ($report->status->value !== 'completed') {
+        if ($report->status !== ReportStatus::Completed) {
             abort(404, 'Report is not ready yet.');
         }
 
         $disk = Storage::disk('local');
 
-        if (!$disk->exists($report->file_path)) {
+        if (! $disk->exists($report->file_path)) {
             abort(404, 'Report file not found.');
         }
 

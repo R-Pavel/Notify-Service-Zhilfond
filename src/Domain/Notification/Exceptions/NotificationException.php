@@ -8,8 +8,8 @@ use RuntimeException;
 
 class NotificationException extends RuntimeException
 {
-    public static function channelNotFound(string $channel): static
+    public static function channelNotFound(string $channel): self
     {
-        return new static("Notification channel [{$channel}] not found.");
+        return new self("Notification channel [{$channel}] not found.");
     }
 }

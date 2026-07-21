@@ -13,6 +13,7 @@ setup: ## Full project setup (install + env + key + migrate + npm)
 	@php -r "file_exists('.env') || copy('.env.example', '.env');"
 	php artisan key:generate
 	php artisan migrate --force
+	@if [ -s "$(HOME)/.nvm/nvm.sh" ]; then . "$(HOME)/.nvm/nvm.sh" && nvm use 22; fi
 	npm install --ignore-scripts
 	npm run build
 
@@ -20,53 +21,53 @@ setup: ## Full project setup (install + env + key + migrate + npm)
 
 test: ## Run all tests
 	php artisan config:clear --ansi
-	phpunit
+	vendor/bin/phpunit
 
 test-unit: ## Run unit tests only
-	phpunit --testsuite=Unit
+	vendor/bin/phpunit --testsuite=Unit
 
 test-feature: ## Run feature tests only
-	phpunit --testsuite=Feature
+	vendor/bin/phpunit --testsuite=Feature
 
 test-coverage: ## Run tests with coverage report
-	phpunit --coverage-html=coverage
+	vendor/bin/phpunit --coverage-html=coverage
 
 test-filter: ## Run tests matching filter (usage: make test-filter FILTER=Notification)
-	phpunit --filter=$(FILTER)
+	vendor/bin/phpunit --filter=$(FILTER)
 
 # ─── Code Quality (pint) ──────────────────────────────────────────────────────
 
 pint: ## Fix code style with Laravel Pint
-	pint
+	vendor/bin/pint
 
 pint-test: ## Check code style without fixing
-	pint --test
+	vendor/bin/pint --test
 
 # ─── Static Analysis (phpstan) ────────────────────────────────────────────────
 
 stan: ## Run PHPStan static analysis
-	phpstan analyse
+	vendor/bin/phpstan analyse
 
 stan-clear: ## Clear PHPStan cache
-	phpstan clear-result-cache
+	vendor/bin/phpstan clear-result-cache
 
 # ─── REPL (psysh) ─────────────────────────────────────────────────────────────
 
 psysh: ## Start PsySH REPL
-	psysh
+	vendor/bin/psysh
 
 # ─── Debug (var-dump-server) ──────────────────────────────────────────────────
 
 dump-server: ## Start VarDumper server
-	var-dump-server
+	vendor/bin/var-dump-server
 
 # ─── PHP AST (php-parse) ─────────────────────────────────────────────────────
 
 parse: ## Parse PHP file to AST (usage: make parse FILE=src/app.php)
-	php-parse --format=json $(FILE)
+	vendor/bin/php-parse --format=json $(FILE)
 
 parse-pretty: ## Parse PHP file to AST (pretty)
-	php-parse $(FILE)
+	vendor/bin/php-parse $(FILE)
 
 # ─── Database ─────────────────────────────────────────────────────────────────
 
@@ -121,7 +122,6 @@ tinker: ## Start Laravel Tinker REPL
 # ─── Dev (all-in-one) ────────────────────────────────────────────────────────
 
 dev: ## Start all dev services (server, queue, logs, vite)
-	@Composer\\Config::disableProcessTimeout
 	npx concurrently \
 		-c "#93c5fd,#c4b5fd,#fb7185,#fdba74" \
 		"php artisan serve" \

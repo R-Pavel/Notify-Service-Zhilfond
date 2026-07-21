@@ -6,8 +6,6 @@ namespace Tests\Feature\Api;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Src\Domain\Notification\Enums\NotificationChannel;
-use Src\Domain\Notification\Enums\NotificationStatus;
 use Src\Domain\Notification\Models\Notification;
 use Tests\TestCase;
 
