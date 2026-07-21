@@ -2,186 +2,165 @@
 
 Multi-channel notification delivery service built on Laravel 13 with Domain-Driven Design architecture.
 
-Supports email, SMS, and push notifications with reliable delivery via queue, exponential backoff retry, and dead letter queue for permanently failed notifications.
-
----
-
-## Architecture
-
-The project follows **Clean Architecture + DDD** principles. Business logic is separated from infrastructure concerns through layered architecture with strict dependency direction: Presentation → Application → Domain ← Infrastructure.
-
-```
-src/
-├── Domain/              Pure business logic, zero framework dependencies
-│   ├── Notification/    Core domain: models, enums, repository contracts, events
-│   └── SharedKernel/    Cross-domain shared concepts
-│
-├── Application/         Use case orchestration (CQRS pattern)
-│   └── Notification/    Commands, Queries, DTOs, service interfaces
-│
-├── Infrastructure/      External concerns: database, channels, queue
-│   └── Notification/    Channel implementations, Eloquent repos, jobs, retry
-│
-└── Presentation/        HTTP layer: controllers, form requests, resources
-```
-
-### Why this structure
-
-- **Domain** has zero dependencies on Laravel, making it testable and portable
-- **Application** orchestrates use cases via CQRS (Commands write, Queries read)
-- **Infrastructure** implements contracts defined in Domain (repo interfaces, channel interfaces)
-- **Presentation** is thin — just HTTP parsing/validation, delegates to Application layer
-
-### Channel Strategy + Factory
-
-Each notification channel implements `NotificationChannelInterface`. The `ChannelFactory` resolves the correct implementation based on channel type — no if/else chains, no switch statements. Adding a new channel (Telegram, WhatsApp, etc.) requires only creating a new class and registering it in `NotificationServiceProvider`.
-
-### Queue + Retry
-
-Notifications are dispatched to Laravel queues for async processing. Failed jobs are retried with exponential backoff (`30s * 2^attempt`, capped at 1 hour). A dedicated `ProcessRetriesJob` runs every minute to pick up expired retries. Permanently failed notifications (exceeded max attempts) are moved to a dead letter queue.
-
-Queue names are separated by priority level so critical notifications are never blocked by bulk sends.
+Supports **email** and **Telegram** channels with async queue delivery, exponential backoff retry, and CSV report generation.
 
 ---
 
 ## Tech Stack
 
-- PHP 8.4
+- PHP 8.4 (Docker) / 8.3 (local)
 - Laravel 13
-- MySQL 8.0 (or PostgreSQL)
-- Redis
+- MySQL 8.0
+- Redis 7 (queue + cache)
 - Docker + Docker Compose
-- Nginx
+- PHPStan level 5
+- Laravel Pint (code style)
+- PHPUnit 12
 
 ---
 
 ## Requirements
 
-- Docker and Docker Compose installed
-- Git
+- PHP 8.3+ with extensions: pdo, pdo_mysql, mbstring, bcmath, gd, zip, redis
+- Composer
+- MySQL 8.0+
+- Redis 7+
+- Node.js 22+ (for Vite asset build, optional for API)
+- Docker + Docker Compose (alternative to local setup)
 
 ---
 
-## Getting Started
+## Running Locally (without Docker)
 
-### 1. Clone the repository
+### 1. Install dependencies
 
 ```bash
-git clone <repository-url>
-cd Notify-Service-Zhilfond
+composer install
+npm install        # optional, only if building frontend assets
 ```
 
-### 2. Start Docker containers
+### 2. Environment configuration
+
+```bash
+cp .env.example .env
+php artisan key:generate
+```
+
+Edit `.env` to match your local MySQL and Redis:
+
+```env
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=notify_service
+DB_USERNAME=root
+DB_PASSWORD=secret
+
+QUEUE_CONNECTION=redis
+REDIS_HOST=127.0.0.1
+
+MAIL_MAILER=log
+```
+
+### 3. Create database and run migrations
+
+```bash
+mysql -u root -e "CREATE DATABASE notify_service"
+php artisan migrate
+```
+
+### 4. Seed database (optional)
+
+```bash
+php artisan db:seed
+```
+
+Creates 40 notifications (5 users x 8 notifications each, mixed email/telegram channels).
+
+### 5. Start the application
+
+```bash
+# Terminal 1: HTTP server
+php artisan serve
+
+# Terminal 2: Queue worker
+php artisan queue:work
+
+# Terminal 3: (optional) Scheduler
+php artisan schedule:work
+```
+
+API available at `http://localhost:8000`.
+
+### Make targets
+
+```bash
+make test              # Run all tests
+make test-unit         # Unit tests only
+make test-feature      # Feature tests only
+make stan              # PHPStan static analysis
+make pint              # Fix code style
+make pint-test         # Check code style (no fix)
+make setup             # Full setup (install + env + migrate)
+make dev               # Start all dev services (server, queue, logs, vite)
+```
+
+---
+
+## Running with Docker
+
+### 1. Start containers
 
 ```bash
 docker-compose up -d
 ```
 
 This starts:
-- `app` — PHP 8.4 CLI application
-- `nginx` — reverse proxy on port 8080
-- `mysql` — MySQL 8.0 database
-- `redis` — Redis for queue and cache
-- `queue` — queue worker for notifications
-- `scheduler` — Laravel task scheduler
-- `retry-processor` — dedicated worker for retry queue
+| Service | Description |
+|---|---|
+| `app` | PHP 8.4 FPM application |
+| `nginx` | Reverse proxy on port 8080 |
+| `mysql` | MySQL 8.0 database |
+| `redis` | Redis 7 |
+| `queue` | Queue worker (`queue:work`) |
+| `scheduler` | Laravel task scheduler (`schedule:work`) |
+| `retry-processor` | Dedicated retry queue worker |
 
-### 3. Install dependencies
+### 2. Install dependencies and setup
 
 ```bash
 docker-compose exec app composer install
-```
-
-### 4. Environment configuration
-
-Copy the example environment file and configure it:
-
-```bash
 cp .env.example .env
 docker-compose exec app php artisan key:generate
-```
-
-Edit `.env` and set your database credentials, mail settings, and API keys:
-
-```env
-DB_CONNECTION=mysql
-DB_HOST=mysql
-DB_PORT=3306
-DB_DATABASE=notify_service
-DB_USERNAME=notify_user
-DB_PASSWORD=secret
-
-MAIL_MAILER=smtp
-MAIL_HOST=smtp.mailtrap.io
-MAIL_PORT=2525
-MAIL_USERNAME=
-MAIL_PASSWORD=
-```
-
-### 5. Run migrations
-
-```bash
 docker-compose exec app php artisan migrate
 ```
 
-### 6. Start the application
+### 3. Seed database (optional)
 
 ```bash
-docker-compose up -d
+docker-compose exec app php artisan db:seed
 ```
 
-The API is available at `http://localhost:8080`.
+### 4. Use the application
 
----
+API available at `http://localhost:8080`.
 
-## Database
-
-### Tables
-
-| Table | Description |
-|-------|-------------|
-| `notifications` | All notification records with status, priority, payload, and metadata |
-| `notification_logs` | Attempt history for each notification (timing, errors) |
-| `notification_retries` | Scheduled retry records with exponential backoff timestamps |
-| `jobs` | Laravel queue jobs table |
-| `failed_jobs` | Laravel failed jobs table |
-
-### Creating new migrations
+### Common Docker commands
 
 ```bash
-docker-compose exec app php artisan make:migration create_example_table
-docker-compose exec app php artisan migrate
+make docker-up         # Start containers
+make docker-down       # Stop containers
+make docker-build      # Rebuild containers
+make docker-logs       # Tail logs
+make docker-shell      # Shell into app container
+make docker-migrate    # Run migrations
 ```
 
 ---
 
-## Queue Workers
+## API Endpoints
 
-### Start queue workers
-
-```bash
-# Default queue (normal priority)
-docker-compose exec app php artisan queue:work --sleep=3 --tries=3
-
-# Specific priority queue
-docker-compose exec app php artisan queue:work --queue=notifications-high
-
-# Retry queue
-docker-compose exec app php artisan queue:work --queue=notifications-retry
-```
-
-### Process failed jobs
-
-```bash
-docker-compose exec app php artisan queue:failed
-docker-compose exec app php artisan queue:retry all
-```
-
----
-
-## API Reference
-
-All endpoints are prefixed with `/api/v1/notifications`.
+All endpoints are prefixed with `/api/v1` and rate-limited to 60 requests per minute.
 
 ### Send a notification
 
@@ -190,52 +169,30 @@ POST /api/v1/notifications
 Content-Type: application/json
 
 {
-    "type": "order_confirmation",
+    "user_id": 1,
     "channel": "email",
-    "recipient": "user@example.com",
-    "recipient_identifier": "user@example.com",
-    "subject": "Order Confirmed",
-    "body": "Your order #12345 has been confirmed.",
-    "data": {
-        "order_id": 12345,
-        "amount": 99.99
-    },
-    "priority": 1,
-    "metadata": {
-        "source": "api"
-    }
+    "text": "Your order #12345 has been confirmed."
 }
 ```
 
-**Channels:** `email`, `sms`, `push`
+**Channels:** `email`, `telegram`
 
-**Priority levels:** `0` (Low), `1` (Normal), `2` (High), `3` (Critical)
+**Response (201):**
 
-### Send bulk notifications
-
-```http
-POST /api/v1/notifications/bulk
-Content-Type: application/json
-
+```json
 {
-    "notifications": [
-        {
-            "type": "promo",
-            "channel": "email",
-            "recipient": "user1@example.com",
-            "recipient_identifier": "user1@example.com",
-            "subject": "Special Offer",
-            "body": "Get 50% off!"
-        },
-        {
-            "type": "promo",
-            "channel": "sms",
-            "recipient": "+79001234567",
-            "recipient_identifier": "+79001234567",
-            "subject": "",
-            "body": "Get 50% off! Use code PROMO50"
-        }
-    ]
+    "data": {
+        "id": 1,
+        "user_id": 1,
+        "channel": "email",
+        "status": "pending",
+        "text": "Your order #12345 has been confirmed.",
+        "external_id": null,
+        "error_message": null,
+        "delivered_at": null,
+        "created_at": "2026-07-21T10:00:00+00:00",
+        "updated_at": "2026-07-21T10:00:00+00:00"
+    }
 }
 ```
 
@@ -245,83 +202,39 @@ Content-Type: application/json
 GET /api/v1/notifications/{id}
 ```
 
-### List notifications
+### User notification history
 
 ```http
-GET /api/v1/notifications?status=pending&channel=email&limit=50
+GET /api/v1/users/{userId}/notifications?status=sent&channel=email&date_from=2026-01-01&date_to=2026-12-31&limit=50
 ```
 
-**Query parameters:**
-- `status` — filter by status (`pending`, `sent`, `delivered`, `failed`, `retrying`, `dead_lettered`)
-- `channel` — filter by channel (`email`, `sms`, `push`)
-- `limit` — max results (default: 50)
+**Query parameters:** `status`, `channel`, `date_from`, `date_to`, `limit` (default: 50)
 
-### Retry a failed notification
+### Generate a report
 
 ```http
-POST /api/v1/notifications/{id}/retry
+POST /api/v1/reports
+Content-Type: application/json
+
+{
+    "type": "notifications",
+    "filters": {
+        "status": "sent",
+        "channel": "email"
+    }
+}
 ```
 
-### Retry all failed notifications
+### Get report status
 
 ```http
-POST /api/v1/notifications/retry-all
+GET /api/v1/reports/{id}
 ```
 
----
+### Download report CSV
 
-## Configuration
-
-### Notification channels
-
-Edit `config/notifications.php` to enable/disable channels and configure gateway settings.
-
-### Retry settings
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `NOTIFICATION_RETRY_ENABLED` | `true` | Enable/disable retry mechanism |
-| `NOTIFICATION_RETRY_MAX_ATTEMPTS` | `5` | Maximum retry attempts before dead lettering |
-| `NOTIFICATION_RETRY_DELAY_SECONDS` | `30` | Initial delay between retries |
-| `NOTIFICATION_RETRY_MAX_DELAY_SECONDS` | `3600` | Maximum delay cap (1 hour) |
-| `NOTIFICATION_RETRY_BACKOFF_MULTIPLIER` | `2.0` | Exponential backoff multiplier |
-
-### Queue priorities
-
-| Queue name | Priority | Use case |
-|------------|----------|----------|
-| `notifications-critical` | Critical | System alerts, security notifications |
-| `notifications-high` | High | Time-sensitive notifications |
-| `notifications` | Normal | Default queue |
-| `notifications-low` | Low | Marketing, non-urgent notifications |
-| `notifications-retry` | — | Retry queue for failed notifications |
-
----
-
-## Development
-
-### Run tests
-
-```bash
-docker-compose exec app php artisan test
-```
-
-### Run linter
-
-```bash
-docker-compose exec app ./vendor/bin/pint
-```
-
-### Access Laravel Tinker
-
-```bash
-docker-compose exec app php artisan tinker
-```
-
-### View logs
-
-```bash
-docker-compose exec app tail -f storage/logs/laravel.log
+```http
+GET /api/v1/reports/{id}/download
 ```
 
 ---
@@ -329,23 +242,100 @@ docker-compose exec app tail -f storage/logs/laravel.log
 ## Project Structure
 
 ```
-.
-├── app/                         Laravel application layer (controllers, providers)
-├── config/                      Configuration files
-│   └── notifications.php        Notification service configuration
+├── app/
+│   ├── Models/User.php                     Eloquent User model
+│   └── Providers/NotificationServiceProvider.php
+├── config/notifications.php                Channel, retry, queue config
 ├── database/
-│   └── migrations/              Database migrations
+│   ├── factories/                          Model factories (Notification, Report, User)
+│   ├── migrations/                         Migration files
+│   └── seeders/                            Database seeders
 ├── docker/
-│   ├── Dockerfile               PHP 8.3 CLI image
-│   ├── nginx.conf               Nginx reverse proxy config
-│   └── php.ini                  PHP runtime config
-├── docker-compose.yml           Multi-container orchestration
+│   ├── Dockerfile                          PHP 8.4 FPM image
+│   └── nginx.conf                          Nginx reverse proxy config
 ├── routes/
-│   ├── api.php                  API routes
-│   └── console.php              Scheduled tasks
-└── src/
-    ├── Domain/                  Business logic (no framework deps)
-    ├── Application/             Use cases (CQRS)
-    ├── Infrastructure/          External implementations
-    └── Presentation/            HTTP layer
+│   ├── api.php                             API routes (v1)
+│   ├── web.php                             Health check endpoint
+│   └── console.php                         Scheduled tasks
+├── src/
+│   ├── Domain/
+│   │   ├── Notification/
+│   │   │   ├── Enums/                      NotificationChannel, NotificationStatus
+│   │   │   ├── Exceptions/                 NotificationException
+│   │   │   └── Models/                     Notification model
+│   │   └── Report/
+│   │       ├── Enums/                      ReportStatus
+│   │       └── Models/                     Report model
+│   ├── Application/
+│   │   ├── Notification/
+│   │   │   ├── Commands/                   SendNotificationCommand
+│   │   │   ├── DTOs/                       SendNotificationDTO
+│   │   │   └── Services/                   NotificationDispatcherService, NotificationService
+│   │   └── Report/
+│   │       └── Services/                   ReportService
+│   ├── Infrastructure/
+│   │   ├── Notification/
+│   │   │   ├── Channels/                   ChannelInterface, EmailChannel, TelegramChannel, ChannelFactory
+│   │   │   └── Queue/                      SendNotificationJob
+│   │   └── Report/
+│   │       └── Queue/                      GenerateNotificationReportJob
+│   └── Presentation/
+│       └── Http/
+│           ├── Controllers/                NotificationController, ReportController
+│           ├── Requests/                   Form request validation
+│           └── Resources/                  API resources (JSON transformers)
+├── tests/
+│   ├── Unit/                               Unit tests
+│   └── Feature/                            Feature/integration tests
+├── Makefile                                Dev workflow targets
+├── phpstan.neon                            PHPStan level 5 config
+└── pint.json                               Laravel Pint code style config
 ```
+
+---
+
+## Что можно улучшил для прода
+
+### Безопасность и аутентификация
+
+- **Аутентификация API** — В настоящее время отсутствует промежуточное ПО для аутентификации. 
+Добавил бы Laravel Sanctum или Passport с аутентификацией на основе токенов. Каждая конечная точка должна требовать действительный токен API.
+
+- **Ограничение скорости запросов для каждого пользователя** — Текущее значение `throttle:60,1` глобальное.
+Ограничение скорости запросов для каждого пользователя или ключа API предотвращает злоупотребления.
+
+- **Очистка входных данных** — Добавить более строгую проверку длины `text`, проверку существования `user_id` и ограничения, специфичные для канала.
+
+- **Политика CORS** — Настройте разрешенные источники явно, вместо того чтобы разрешать все подряд.
+
+### Инфраструктура и надежность
+
+- **Очередь недоставленных уведомлений** — Конфигурация существует, но нет потребителя. Добавьте выделенный обработчик
+для уведомлений, которые постоянно не проходят проверку (журнал, оповещение, очередь ручного просмотра).
+
+- **Дедупликация уведомлений** — Отсутствует проверка идемпотентности. Повторная попытка или дублирующий вызов API создают 
+второе уведомление. Добавить уникальный `idempotency_key` для каждого запроса.
+
+### Наблюдаемость
+
+- **Структурированное логирование** — Канал логов `notifications` записывает данные в файл. Отправлять логи в централизованную 
+систему (ELK, Datadog, Loki) в структурированном формате JSON.
+
+- **Метрики** — Добавить метрики Prometheus или StatsD: количество отправленных/неудачных уведомлений по каналам, 
+глубина очереди, частота повторных попыток, гистограммы задержки.
+
+- **Трассировка** — Добавьте OpenTelemetry или аналогичную распределенную трассировку для отслеживания уведомления от 
+запроса API через очередь до доставки.
+
+- **Оповещения** — Настроить оповещения о: всплеске неудачных уведомлений, превышении порогового значения глубины очереди, 
+исчерпании частоты повторных попыток.
+
+### Качество кода и тестирвание
+
+- **Паттерн репозитория** — Модели вызываются непосредственно в контроллерах и заданиях (`Notification::create()`, `Notification::find()`). 
+Вынесите вызовы в интерфейсы репозитория для лучшей тестируемости и соответствия DDD.
+
+- **Архитектура, управляемая событиями** — Уведомления отправляются непосредственно в коде. Используйте события Laravel, 
+чтобы другие системы могли реагировать на `NotificationSent`, `NotificationFailed` и т. д.
+
+- **Контрактные тесты** — Убедитесь, что `EmailChannel` и `TelegramChannel` соответствуют ожиданиям поведения `ChannelInterface`.
